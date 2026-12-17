@@ -1,6 +1,6 @@
-# NovaStore AI Customer Support
+# SASH AI Customer Support
 
-React + Vite + Tailwind CSS chat frontend for the NovaStore n8n AI Customer Support Agent.
+React + Vite + Tailwind CSS chat frontend for the SASH n8n AI Customer Support Agent.
 
 ## Requirements
 
@@ -82,4 +82,4 @@ The production files are generated in `dist/`.
 
 - This is a frontend prototype connected to your current n8n workflow.
 - Order lookup, product catalogue search, refund processing, and ticket creation are not implemented until their authorized backend tools or data sources are connected.
-- The support email and business details are sample NovaStore data.
+- The support email and business details are sample SASH demo data.
