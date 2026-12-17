@@ -1,7 +1,7 @@
 import { useGlobalLoader } from "./components/GlobalLoader";
-import { useEffect, useRef, useState } from "react";
-import Auth from "./components/Auth";
-import AdminDashboard from "./components/AdminDashboard";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+const Auth = lazy(() => import("./components/Auth"));
+const AdminDashboard = lazy(() => import("./components/AdminDashboard"));
 import { supabase } from "./lib/supabaseClient";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -589,13 +589,21 @@ function App() {
 
   if (!user) {
     return (
-      <Auth
-        onLogin={(loggedInUser) => {
-          setAuthNotice("");
-          setUser(loggedInUser);
-        }}
-        initialError={authNotice}
-      />
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#080b18] text-sm text-slate-400">
+            Loading SASH...
+          </div>
+        }
+      >
+        <Auth
+          onLogin={(loggedInUser) => {
+            setAuthNotice("");
+            setUser(loggedInUser);
+          }}
+          initialError={authNotice}
+        />
+      </Suspense>
     );
   }
 
@@ -608,7 +616,17 @@ function App() {
   }
 
   if (role === "admin") {
-    return <AdminDashboard user={user} onLogout={handleLogout} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#080b18] text-sm text-slate-400">
+            Loading Admin Dashboard...
+          </div>
+        }
+      >
+        <AdminDashboard user={user} onLogout={handleLogout} />
+      </Suspense>
+    );
   }
 
   return (
