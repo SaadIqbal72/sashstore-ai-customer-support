@@ -303,7 +303,7 @@ function ConversationManagement() {
     const formatDate = (date) => new Date(date).toLocaleString();
 
     return (
-        <div className="space-y-6">
+        <div className="w-full min-w-0 space-y-4 overflow-x-hidden sm:space-y-6">
             {/* Section Header */}
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -383,7 +383,7 @@ function ConversationManagement() {
                         className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11182c]/90 shadow-2xl shadow-black/20 backdrop-blur-xl"
                     >
                         {/* Detail Header */}
-                        <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.08] p-4 sm:p-5">
+                        <div className="flex flex-col items-stretch gap-3 border-b border-white/[0.08] p-3 sm:flex-row sm:flex-wrap sm:items-center sm:p-5">
                             <button
                                 onClick={() => {
                                     setSelectedConversation(null);
@@ -418,7 +418,7 @@ function ConversationManagement() {
                             <button
                                 onClick={() => withGlobalLoader(handleToggleStatus)}
                                 disabled={statusUpdating}
-                                className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-white transition disabled:opacity-50 sm:px-4 sm:text-sm ${selectedConversation.status === "active"
+                                className={`flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-white transition disabled:opacity-50 sm:w-auto sm:px-4 sm:text-sm ${selectedConversation.status === "active"
                                     ? "bg-red-500/15 text-red-300 hover:bg-red-500/25"
                                     : "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
                                     }`}
@@ -439,7 +439,7 @@ function ConversationManagement() {
                             {selectedConversation.handoff_status === "pending" && (
                                 <button
                                     onClick={() => withGlobalLoader(handleResolveHandoff)}
-                                    className="flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 sm:px-4 sm:text-sm"
+                                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500/15 px-3 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 sm:w-auto sm:px-4 sm:text-sm"
                                 >
                                     <CheckCircle size={16} />
                                     Resolve Request
@@ -448,7 +448,7 @@ function ConversationManagement() {
                         </div>
 
                         {/* Messages */}
-                        <div className="chat-scroll max-h-[600px] min-h-[300px] space-y-5 overflow-y-auto bg-[#0b1020]/70 p-4 sm:p-6">
+                        <div className="chat-scroll max-h-[600px] min-h-[300px] space-y-4 overflow-y-auto overflow-x-hidden bg-[#0b1020]/70 p-3 sm:space-y-5 sm:p-6">
                             {messagesLoading ? (
                                 <div className="flex justify-center py-12">
                                     <RefreshCw className="animate-spin text-violet-400" />
@@ -485,7 +485,7 @@ function ConversationManagement() {
                                         )}
 
                                         <div
-                                            className={`max-w-[85%] rounded-2xl px-4 py-3 shadow-lg sm:max-w-[75%] ${message.role === "user"
+                                            className={`min-w-0 max-w-[88%] break-words rounded-2xl px-3 py-3 shadow-lg sm:max-w-[75%] sm:px-4 ${message.role === "user"
                                                 ? "rounded-tr-sm bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-violet-950/20"
                                                 : message.role === "admin"
                                                     ? "rounded-tl-sm border border-violet-400/20 bg-violet-500/10 text-violet-50"
@@ -520,7 +520,7 @@ function ConversationManagement() {
                             onSubmit={(event) =>
                                 withGlobalLoader(() => handleSendReply(event))
                             }
-                            className="flex flex-col gap-3 border-t border-white/[0.08] bg-[#11182c] p-4 sm:flex-row"
+                            className="flex w-full min-w-0 flex-col gap-3 border-t border-white/[0.08] bg-[#11182c] p-3 sm:flex-row sm:p-4"
                         >
                             <input
                                 type="text"
@@ -608,7 +608,7 @@ function ConversationManagement() {
                                         onClick={() =>
                                             withGlobalLoader(() => openConversation(conversation))
                                         }
-                                        className="flex w-full flex-wrap items-center gap-4 p-4 text-left transition-colors duration-200 hover:bg-violet-500/[0.06] sm:p-5"
+                                        className="flex w-full min-w-0 flex-col items-stretch gap-3 overflow-hidden p-3 text-left transition-colors duration-200 hover:bg-violet-500/[0.06] sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:p-5"
                                     >
                                         <div className="rounded-xl border border-violet-400/15 bg-violet-500/10 p-3 text-violet-300">
                                             <MessageSquare size={20} />
@@ -627,7 +627,7 @@ function ConversationManagement() {
                                             </p>
                                         </div>
 
-                                        <div className="flex flex-wrap items-center gap-2">
+                                        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
                                             <span
                                                 className={`rounded-full border px-3 py-1 text-xs font-semibold ${conversation.status === "active"
                                                     ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
