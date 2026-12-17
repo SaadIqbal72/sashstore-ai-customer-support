@@ -1,7 +1,9 @@
+import { useGlobalLoader } from "./components/GlobalLoader";
 import { useEffect, useRef, useState } from "react";
 import Auth from "./components/Auth";
 import AdminDashboard from "./components/AdminDashboard";
 import { supabase } from "./lib/supabaseClient";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUp,
   Bot,
@@ -27,11 +29,12 @@ const initialMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hi there! 👋 Welcome to NovaStore. I'm your virtual support assistant. How can I help you today?",
+    "Hi there! 👋 Welcome to SASH. I'm your virtual support assistant. How can I help you today?",
   time: new Date(),
 };
 
 function App() {
+  const { withGlobalLoader } = useGlobalLoader();
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [role, setRole] = useState("customer");
@@ -107,7 +110,7 @@ function App() {
       setAuthLoading(false);
     };
 
-    restoreSession();
+    withGlobalLoader(restoreSession);
 
     const {
       data: { subscription },
@@ -165,7 +168,7 @@ function App() {
       setRoleLoading(false);
     };
 
-    loadUserRole();
+    withGlobalLoader(loadUserRole);
 
     return () => {
       cancelled = true;
@@ -255,7 +258,7 @@ function App() {
       setHistoryLoading(false);
     };
 
-    loadConversationHistory();
+    withGlobalLoader(loadConversationHistory);
 
     return () => {
       cancelled = true;
@@ -349,36 +352,36 @@ function App() {
   }, [dbConversationId, role]);
 
   useEffect(() => {
-  if (!dbConversationId || role !== "customer") return;
+    if (!dbConversationId || role !== "customer") return;
 
-  const channel = supabase
-    .channel(`customer-handoff-${dbConversationId}`)
-    .on(
-      "postgres_changes",
-      {
-        event: "UPDATE",
-        schema: "public",
-        table: "conversations",
-        filter: `id=eq.${dbConversationId}`,
-      },
-      (payload) => {
-        const updatedConversation = payload.new;
+    const channel = supabase
+      .channel(`customer-handoff-${dbConversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "conversations",
+          filter: `id=eq.${dbConversationId}`,
+        },
+        (payload) => {
+          const updatedConversation = payload.new;
 
-        setConversations((previous) =>
-          previous.map((item) =>
-            item.id === updatedConversation.id
-              ? { ...item, ...updatedConversation }
-              : item
-          )
-        );
-      }
-    )
-    .subscribe();
+          setConversations((previous) =>
+            previous.map((item) =>
+              item.id === updatedConversation.id
+                ? { ...item, ...updatedConversation }
+                : item
+            )
+          );
+        }
+      )
+      .subscribe();
 
-  return () => {
-    supabase.removeChannel(channel);
-  };
-}, [dbConversationId, role]);
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [dbConversationId, role]);
 
   const startNewChat = async () => {
     if (!user || isSending) return;
@@ -437,7 +440,7 @@ function App() {
     );
   };
 
-  const sendMessage = async (messageText = input) => {
+  const sendMessageRequest = async (messageText = input) => {
     const trimmed = messageText.trim();
     if (!trimmed || isSending) return;
 
@@ -539,7 +542,7 @@ function App() {
       setError(
         isNetworkError
           ? "Couldn't reach the n8n webhook. Check the n8n Executions tab and the Webhook node's Allowed Origins/CORS setting."
-          : err.message || "Couldn't reach NovaStore support. Please check your connection and try again."
+          : err.message || "Couldn't reach SASH support. Please check your connection and try again."
       );
     } finally {
       setIsSending(false);
@@ -547,9 +550,18 @@ function App() {
     }
   };
 
+  const sendMessage = async (messageText = input) => {
+    return withGlobalLoader(() => sendMessageRequest(messageText));
+  };
+
   const handleLogout = async () => {
-    const { error: logoutError } = await supabase.auth.signOut();
-    if (logoutError) setConversationError(logoutError.message);
+    await withGlobalLoader(async () => {
+      const { error: logoutError } = await supabase.auth.signOut();
+
+      if (logoutError) {
+        setConversationError(logoutError.message);
+      }
+    });
   };
 
   const activeConversation = conversations.find(
@@ -570,7 +582,7 @@ function App() {
   if (authLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#f4f6fb] text-sm text-slate-500">
-        Loading your NovaStore account...
+        Loading your SASH account...
       </div>
     );
   }
@@ -600,7 +612,14 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f6fb] text-slate-900">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.7 }}
+      className="relative min-h-screen overflow-hidden bg-[#080b18] text-slate-100"
+    >
+      <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 animate-ambient rounded-full bg-purple-600/20 blur-[120px]" />
+      <div className="pointer-events-none absolute -right-40 top-1/3 h-96 w-96 animate-ambient rounded-full bg-blue-600/20 blur-[120px]" />
       <header className="border-b border-slate-200/80 bg-white">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
@@ -608,7 +627,7 @@ function App() {
               <Package size={22} />
             </div>
             <div>
-              <p className="text-lg font-bold tracking-tight">NovaStore</p>
+              <p className="text-lg font-bold tracking-tight">SASH</p>
               <p className="text-xs text-slate-500">Customer care center</p>
             </div>
           </div>
@@ -630,7 +649,7 @@ function App() {
               <History size={17} className="text-indigo-600" />
               <h2 className="text-sm font-semibold">Chat history</h2>
             </div>
-            <button type="button" onClick={startNewChat} disabled={historyLoading || isSending} className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50">
+            <button type="button" onClick={() => withGlobalLoader(startNewChat)} disabled={historyLoading || isSending} className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50">
               <Plus size={14} /> New
             </button>
           </div>
@@ -644,7 +663,7 @@ function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => openConversation(item)}
+                  onClick={() => withGlobalLoader(() => openConversation(item))}
                   disabled={historyLoading || isSending}
                   className={`flex w-full items-start gap-2.5 rounded-xl px-3 py-3 text-left transition disabled:opacity-50 ${item.id === dbConversationId ? "bg-indigo-50 text-indigo-800" : "text-slate-600 hover:bg-slate-50"}`}
                 >
@@ -659,7 +678,12 @@ function App() {
           </div>
         </aside>
 
-        <section className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft">
+        <motion.section
+          initial={{ opacity: 0, y: 25 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="min-w-0 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft"
+        >
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-7">
             <div className="flex items-center gap-3">
               <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
@@ -667,7 +691,7 @@ function App() {
                 <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
               </div>
               <div>
-                <h1 className="font-semibold">NovaStore Assistant</h1>
+                <h1 className="font-semibold">SASH Assistant</h1>
                 <p className="text-xs text-slate-500">Here to help with your questions</p>
               </div>
             </div>
@@ -676,14 +700,21 @@ function App() {
           <div className="chat-scroll h-[58vh] min-h-[420px] space-y-5 overflow-y-auto bg-[#fbfcff] px-4 py-6 sm:px-7">
             <div className="mx-auto max-w-2xl text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
-                <ShieldCheck size={13} /> NovaStore virtual support
+                <ShieldCheck size={13} /> SASH virtual support
               </span>
             </div>
 
             {historyLoading ? (
               <p className="py-8 text-center text-xs text-slate-400">Loading chat...</p>
             ) : messages.map((message) => (
-              <div key={message.id} className={`flex items-end gap-2.5 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+              <motion.div
+                key={message.id}
+                initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className={`flex items-end gap-2.5 ${message.role === "user" ? "justify-end" : "justify-start"}`}
+              >
                 {(message.role === "assistant" || message.role === "admin") && (
                   <div className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">{message.role === "admin" ? (
                     <UserRound size={17} />
@@ -710,16 +741,22 @@ function App() {
                 {message.role === "user" && (
                   <div className="mb-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-600"><UserRound size={16} /></div>
                 )}
-              </div>
+              </motion.div>
             ))}
 
             {isSending && (
-              <div className="flex items-end gap-2.5">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="flex items-end gap-2.5"
+              >
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700"><Bot size={17} /></div>
                 <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-4 shadow-sm">
                   <span className="typing-dot" /><span className="typing-dot animation-delay-150" /><span className="typing-dot animation-delay-300" />
                 </div>
-              </div>
+              </motion.div>
             )}
             <div ref={bottomRef} />
           </div>
@@ -746,10 +783,10 @@ function App() {
             </form>
             <div className="mt-3 flex items-center justify-between px-1 text-[10px] text-slate-400">
               <span>Press Enter to send · Shift + Enter for a new line</span>
-              <span className="hidden sm:inline">Powered by NovaStore AI Support</span>
+              <span className="hidden sm:inline">Powered by SASH AI Support</span>
             </div>
           </div>
-        </section>
+        </motion.section>
 
         <aside className="space-y-5">
           <div className="rounded-3xl bg-slate-900 p-6 text-white shadow-soft">
@@ -782,24 +819,24 @@ function App() {
             </p>
 
             {handoffStatus === "pending" ? (
-  <div className="mt-4 rounded-xl bg-amber-50 px-3 py-3 text-sm font-medium text-amber-700">
-    Human support requested. Our team will assist you soon.
-  </div>
-) : handoffStatus === "resolved" ? (
-  <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-sm font-medium text-emerald-700">
-    Your human support request has been resolved.
-  </div>
-) : (
-  <button
-    type="button"
-    onClick={requestHumanSupport}
-    disabled={!dbConversationId || historyLoading}
-    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-  >
-    <Headphones size={17} />
-    Request Human Support
-  </button>
-)}
+              <div className="mt-4 rounded-xl bg-amber-50 px-3 py-3 text-sm font-medium text-amber-700">
+                Human support requested. Our team will assist you soon.
+              </div>
+            ) : handoffStatus === "resolved" ? (
+              <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-sm font-medium text-emerald-700">
+                Your human support request has been resolved.
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => withGlobalLoader(requestHumanSupport)}
+                disabled={!dbConversationId || historyLoading}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+              >
+                <Headphones size={17} />
+                Request Human Support
+              </button>
+            )}
 
             <a
               href="mailto:support@novastore.com"
@@ -821,8 +858,8 @@ function App() {
         </aside>
       </main>
 
-      <footer className="pb-6 text-center text-[11px] text-slate-400">© {new Date().getFullYear()} NovaStore. All rights reserved.</footer>
-    </div>
+      <footer className="pb-6 text-center text-[11px] text-slate-400">© {new Date().getFullYear()} SASH. All rights reserved.</footer>
+    </motion.div>
   );
 }
 
