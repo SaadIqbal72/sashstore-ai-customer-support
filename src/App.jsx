@@ -190,7 +190,7 @@ function App() {
 
       const { data: conversationRows, error: listError } = await supabase
         .from("conversations")
-        .select("id, title, status, created_at, updated_at")
+        .select("id, title, status, handoff_status, created_at, updated_at")
         .eq("user_id", user.id)
         .order("updated_at", { ascending: false });
 
@@ -237,7 +237,7 @@ function App() {
         const { data: newConversation, error: createError } = await supabase
           .from("conversations")
           .insert({ user_id: user.id, title: "New Conversation" })
-          .select("id, title, status, created_at, updated_at")
+          .select("id, title, status, handoff_status, created_at, updated_at")
           .single();
 
         if (cancelled) return;
@@ -348,6 +348,37 @@ function App() {
     };
   }, [dbConversationId, role]);
 
+  useEffect(() => {
+  if (!dbConversationId || role !== "customer") return;
+
+  const channel = supabase
+    .channel(`customer-handoff-${dbConversationId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "conversations",
+        filter: `id=eq.${dbConversationId}`,
+      },
+      (payload) => {
+        const updatedConversation = payload.new;
+
+        setConversations((previous) =>
+          previous.map((item) =>
+            item.id === updatedConversation.id
+              ? { ...item, ...updatedConversation }
+              : item
+          )
+        );
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [dbConversationId, role]);
 
   const startNewChat = async () => {
     if (!user || isSending) return;
@@ -359,7 +390,7 @@ function App() {
     const { data, error: createError } = await supabase
       .from("conversations")
       .insert({ user_id: user.id, title: "New Conversation" })
-      .select("id, title, status, created_at, updated_at")
+      .select("id, title, status, handoff_status, created_at, updated_at")
       .single();
 
     if (createError) {
@@ -374,6 +405,36 @@ function App() {
     setMessages([{ ...initialMessage, id: `welcome-${data.id}`, time: new Date() }]);
     setInput("");
     setHistoryLoading(false);
+  };
+
+  const requestHumanSupport = async () => {
+    if (!dbConversationId) return;
+
+    setError("");
+    setConversationError("");
+
+    const { error: updateError } = await supabase
+      .from("conversations")
+      .update({
+        handoff_status: "pending",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", dbConversationId);
+
+    if (updateError) {
+      setConversationError(
+        `Could not request human support: ${updateError.message}`
+      );
+      return;
+    }
+
+    setConversations((current) =>
+      current.map((item) =>
+        item.id === dbConversationId
+          ? { ...item, handoff_status: "pending" }
+          : item
+      )
+    );
   };
 
   const sendMessage = async (messageText = input) => {
@@ -490,6 +551,12 @@ function App() {
     const { error: logoutError } = await supabase.auth.signOut();
     if (logoutError) setConversationError(logoutError.message);
   };
+
+  const activeConversation = conversations.find(
+    (item) => item.id === dbConversationId
+  );
+
+  const handoffStatus = activeConversation?.handoff_status || "none";
 
   const suggestions = [
     { label: "Shipping information", icon: Truck, prompt: "What are your shipping options and delivery times?" },
@@ -627,10 +694,10 @@ function App() {
                 <div className={`flex max-w-[85%] flex-col sm:max-w-[75%] ${message.role === "user" ? "items-end" : "items-start"}`}>
                   <div
                     className={`whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${message.role === "user"
-                        ? "rounded-br-md bg-slate-900 text-white"
-                        : message.role === "admin"
-                          ? "rounded-bl-md bg-indigo-600 text-white"
-                          : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"
+                      ? "rounded-br-md bg-slate-900 text-white"
+                      : message.role === "admin"
+                        ? "rounded-bl-md bg-indigo-600 text-white"
+                        : "rounded-bl-md border border-slate-200 bg-white text-slate-700 shadow-sm"
                       }`}
                   >
                     {message.content}
@@ -705,9 +772,41 @@ function App() {
           </div>
 
           <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="font-semibold">Need a person?</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Our support team is available Monday to Saturday, 9 AM to 6 PM.</p>
-            <a href="mailto:support@novastore.com" className="mt-3 inline-flex text-sm font-semibold text-indigo-600 hover:text-indigo-700">support@novastore.com</a>
+            <div className="flex items-center gap-2">
+              <Headphones size={19} className="text-indigo-600" />
+              <h3 className="font-semibold">Need a person?</h3>
+            </div>
+
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Our support team is available Monday to Saturday, 9 AM to 6 PM.
+            </p>
+
+            {handoffStatus === "pending" ? (
+  <div className="mt-4 rounded-xl bg-amber-50 px-3 py-3 text-sm font-medium text-amber-700">
+    Human support requested. Our team will assist you soon.
+  </div>
+) : handoffStatus === "resolved" ? (
+  <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-sm font-medium text-emerald-700">
+    Your human support request has been resolved.
+  </div>
+) : (
+  <button
+    type="button"
+    onClick={requestHumanSupport}
+    disabled={!dbConversationId || historyLoading}
+    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+  >
+    <Headphones size={17} />
+    Request Human Support
+  </button>
+)}
+
+            <a
+              href="mailto:support@novastore.com"
+              className="mt-3 inline-flex text-sm font-semibold text-indigo-600 hover:text-indigo-700"
+            >
+              support@novastore.com
+            </a>
           </div>
 
           <div className="flex items-center gap-2 px-2 text-[11px] text-slate-400">
